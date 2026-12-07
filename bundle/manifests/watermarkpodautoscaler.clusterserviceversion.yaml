@@ -41,9 +41,10 @@ metadata:
         }
       ]
     capabilities: Basic Install
-    operators.operatorframework.io/builder: operator-sdk-v1.23.0
-    operators.operatorframework.io/project_layout: go.kubebuilder.io/v3
-  name: watermarkpodautoscaler.v0.9.0
+    createdAt: "2026-12-07T18:20:47Z"
+    operators.operatorframework.io/builder: operator-sdk-v1.41.1
+    operators.operatorframework.io/project_layout: go.kubebuilder.io/v4
+  name: watermarkpodautoscaler.v0.13.0-rc.1
   namespace: placeholder
 spec:
   apiservicedefinitions: {}
@@ -76,13 +77,6 @@ spec:
           verbs:
           - get
           - update
-        - apiGroups:
-          - ""
-          resources:
-          - events
-          verbs:
-          - create
-          - patch
         - apiGroups:
           - ""
           resources:
@@ -141,6 +135,13 @@ spec:
           - watermarkpodautoscalers/status
           verbs:
           - '*'
+        - apiGroups:
+          - events.k8s.io
+          resources:
+          - events
+          verbs:
+          - create
+          - patch
         serviceAccountName: watermarkpodautoscaler-watermarkpodautoscaler-controller-manager
       deployments:
       - label:
@@ -175,7 +176,7 @@ spec:
                   valueFrom:
                     fieldRef:
                       fieldPath: metadata.name
-                image: gcr.io/datadoghq/watermarkpodautoscaler:v0.9.0
+                image: gcr.io/datadoghq/watermarkpodautoscaler:v0.13.0-rc.1
                 imagePullPolicy: IfNotPresent
                 livenessProbe:
                   httpGet:
@@ -249,4 +250,4 @@ spec:
   maturity: alpha
   provider:
     name: Datadog
-  version: 0.9.0
+  version: 0.13.0-rc.1
