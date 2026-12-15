@@ -144,6 +144,33 @@ func TestFileProviderMissingAndInvalidFile(t *testing.T) {
 	assert.InDelta(t, 0, testutil.ToFloat64(configValid), 0)
 }
 
+func TestConvergeDefaultMetric(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "config.yaml")
+	require.NoError(t, os.WriteFile(path, []byte("version: v1\ndefaults:\n  convergeTowardsWatermark: highwatermark\n"), 0o600))
+	NewFileProvider(path, logf.Log)
+	assert.InDelta(t, 1, testutil.ToFloat64(convergeDefault.WithLabelValues("highwatermark")), 0, "the configured default is exposed")
+	assert.InDelta(t, 0, testutil.ToFloat64(convergeDefault.WithLabelValues(v1alpha1.ConvergeNotSetMetricValue)), 0)
+
+	// changing the default moves the series without leaving a stale 1.
+	require.NoError(t, os.WriteFile(path, []byte("version: v1\ndefaults:\n  convergeTowardsWatermark: lowwatermark\n"), 0o600))
+	p := NewFileProvider(path, logf.Log)
+	assert.InDelta(t, 0, testutil.ToFloat64(convergeDefault.WithLabelValues("highwatermark")), 0, "the previous default is reset")
+	assert.InDelta(t, 1, testutil.ToFloat64(convergeDefault.WithLabelValues("lowwatermark")), 0)
+
+	// clearing the default reports not_set.
+	require.NoError(t, os.WriteFile(path, []byte("version: v1\n"), 0o600))
+	p.load(false)
+	assert.InDelta(t, 1, testutil.ToFloat64(convergeDefault.WithLabelValues(v1alpha1.ConvergeNotSetMetricValue)), 0)
+	assert.InDelta(t, 0, testutil.ToFloat64(convergeDefault.WithLabelValues("lowwatermark")), 0)
+
+	// an invalid file keeps the previous default metric.
+	require.NoError(t, os.WriteFile(path, []byte("version: v1\ndefaults:\n  convergeTowardsWatermark: highwatermark\n"), 0o600))
+	p.load(false)
+	require.NoError(t, os.WriteFile(path, []byte("version: v1\ndefaults:\n  convergeTowardsWatermark: nope\n"), 0o600))
+	p.load(false)
+	assert.InDelta(t, 1, testutil.ToFloat64(convergeDefault.WithLabelValues("highwatermark")), 0, "an invalid file keeps the previous default")
+}
+
 // TestFileProviderWatchSymlinkSwap mimics a kubelet ConfigMap update: ..data is re-pointed to a new directory.
 func TestFileProviderWatchSymlinkSwap(t *testing.T) {
 	dir := t.TempDir()

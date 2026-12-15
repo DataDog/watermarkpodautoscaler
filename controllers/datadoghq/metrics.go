@@ -38,6 +38,7 @@ const (
 	methodPromLabel            = "method"
 	codePromLabel              = "code"
 	conditionPromLabel         = "condition"
+	convergeValuePromLabel     = "value"
 	// Label values
 	downscaleCappingPromLabelVal = "downscale_capping"
 	upscaleCappingPromLabelVal   = "upscale_capping"
@@ -251,6 +252,22 @@ var (
 		},
 		append(defaultPromLabels, conditionPromLabel),
 	)
+	convergeTowardsWatermark = prometheus.NewGaugeVec(
+		prometheus.GaugeOpts{
+			Subsystem: subsystem,
+			Name:      "converge_towards_watermark",
+			Help:      "Gauge of the effective convergeTowardsWatermark value of a WPA (the spec value, else the controller default): 1 for the resolved value, 0 for the others",
+		},
+		append(defaultPromLabels, convergeValuePromLabel),
+	)
+	convergeTowardsWatermarkSpec = prometheus.NewGaugeVec(
+		prometheus.GaugeOpts{
+			Subsystem: subsystem,
+			Name:      "converge_towards_watermark_spec",
+			Help:      "Gauge of the convergeTowardsWatermark value set in the WPA spec (not_set when unset): 1 for the spec value, 0 for the others",
+		},
+		append(defaultPromLabels, convergeValuePromLabel),
+	)
 )
 
 func init() {
@@ -276,6 +293,8 @@ func init() {
 	sigmetrics.Registry.MustRegister(requestErrorsTotal)
 	sigmetrics.Registry.MustRegister(responseInflight)
 	sigmetrics.Registry.MustRegister(conditions)
+	sigmetrics.Registry.MustRegister(convergeTowardsWatermark)
+	sigmetrics.Registry.MustRegister(convergeTowardsWatermarkSpec)
 }
 
 func cleanupAssociatedMetrics(wpa *datadoghqv1alpha1.WatermarkPodAutoscaler, onlyMetricsSpecific bool) {
@@ -309,6 +328,7 @@ func cleanupAssociatedMetrics(wpa *datadoghqv1alpha1.WatermarkPodAutoscaler, onl
 		scalingActive.Delete(promLabelsForWpa)
 
 		cleanupConditionMetrics(wpa)
+		cleanupConvergeValueMetrics(wpa)
 	}
 
 	for _, metricSpec := range wpa.Spec.Metrics {
@@ -369,6 +389,29 @@ func cleanupConditionMetrics(wpa *datadoghqv1alpha1.WatermarkPodAutoscaler) {
 	for _, labelVal := range convergeConditionValues {
 		labels[conditionPromLabel] = labelVal
 		conditions.Delete(labels)
+	}
+}
+
+// setConvergeValueMetrics sets the effective and spec convergeTowardsWatermark value series of the WPA: 1 for the
+// current value, 0 for the others, so that a value change never leaves a stale series at 1. effective is the
+// resolved value returned by effectiveConvergeTowardsWatermark (the spec value, else the controller default).
+func setConvergeValueMetrics(wpa *datadoghqv1alpha1.WatermarkPodAutoscaler, effective datadoghqv1alpha1.ConvergeTowardsWatermarkType) {
+	labels := getPrometheusLabels(wpa)
+	spec := wpa.Spec.ConvergeTowardsWatermark
+	for _, mode := range datadoghqv1alpha1.ConvergeTowardsWatermarkValues {
+		labels[convergeValuePromLabel] = mode.MetricValue()
+		convergeTowardsWatermark.With(labels).Set(boolToFloat64(mode == effective))
+		convergeTowardsWatermarkSpec.With(labels).Set(boolToFloat64(mode == spec))
+	}
+}
+
+// cleanupConvergeValueMetrics deletes every convergeTowardsWatermark value series of the WPA (both effective and spec).
+func cleanupConvergeValueMetrics(wpa *datadoghqv1alpha1.WatermarkPodAutoscaler) {
+	labels := getPrometheusLabels(wpa)
+	for _, mode := range datadoghqv1alpha1.ConvergeTowardsWatermarkValues {
+		labels[convergeValuePromLabel] = mode.MetricValue()
+		convergeTowardsWatermark.Delete(labels)
+		convergeTowardsWatermarkSpec.Delete(labels)
 	}
 }
 

@@ -184,6 +184,11 @@ func (r *WatermarkPodAutoscalerReconciler) Reconcile(ctx context.Context, reques
 	// Resolve the controller defaults, in the status only.
 	r.setStatusDefaults(instance)
 
+	// Expose the effective and spec convergeTowardsWatermark values, regardless of whether convergence is
+	// evaluated this reconcile, so the rollout can be tracked per WPA.
+	effectiveConverge, _ := effectiveConvergeTowardsWatermark(instance)
+	setConvergeValueMetrics(instance, effectiveConverge)
+
 	span.SetTag("wpa", instance.Name)
 	span.SetTag("namespace", instance.Namespace)
 	span.SetTag("resource", instance.Spec.ScaleTargetRef.Name)
@@ -1068,9 +1073,10 @@ func updatePredicate(ev event.UpdateEvent) bool {
 		// remove prometheus metrics associated to this WPA, only metrics associated to metrics
 		// since other could not have changed.
 		cleanupAssociatedMetrics(oldObject, true)
-		// The condition series carry the target labels: drop the old ones when the target changes.
+		// The condition and converge-value series carry the target labels: drop the old ones when the target changes.
 		if !apiequality.Semantic.DeepEqual(newObject.Spec.ScaleTargetRef, oldObject.Spec.ScaleTargetRef) {
 			cleanupConditionMetrics(oldObject)
+			cleanupConvergeValueMetrics(oldObject)
 		}
 	}
 	return hasChanged

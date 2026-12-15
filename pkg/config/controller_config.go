@@ -34,9 +34,31 @@ var configValid = prometheus.NewGauge(prometheus.GaugeOpts{
 	Help:      "1 if the last read of the controller configuration file was valid (or no file is configured), 0 otherwise",
 })
 
+// convergeDefault exposes the controller default convergeTowardsWatermark from the configuration: one series per
+// possible value, 1 for the configured default (not_set when none), 0 for the others.
+var convergeDefault = prometheus.NewGaugeVec(prometheus.GaugeOpts{
+	Subsystem: "wpa_controller",
+	Name:      "converge_towards_watermark_default",
+	Help:      "Gauge of the controller default convergeTowardsWatermark from the configuration: 1 for the configured default value (not_set when none), 0 for the others",
+}, []string{"value"})
+
 func init() {
 	sigmetrics.Registry.MustRegister(configValid)
 	configValid.Set(1)
+	sigmetrics.Registry.MustRegister(convergeDefault)
+	setConvergeDefaultMetric("")
+}
+
+// setConvergeDefaultMetric sets the controller-default series: 1 for the configured default value, 0 for the others,
+// so that a default change never leaves a stale series at 1.
+func setConvergeDefaultMetric(d datadoghqv1alpha1.ConvergeTowardsWatermarkType) {
+	for _, mode := range datadoghqv1alpha1.ConvergeTowardsWatermarkValues {
+		v := 0.0
+		if mode == d {
+			v = 1.0
+		}
+		convergeDefault.WithLabelValues(mode.MetricValue()).Set(v)
+	}
 }
 
 // ControllerConfig is the controller configuration file. Unknown keys are rejected.
@@ -143,6 +165,7 @@ func (p *FileProvider) load(startup bool) {
 			p.log.Info("controller configuration file not found, no defaults applied", "path", p.path)
 		}
 		configValid.Set(1)
+		setConvergeDefaultMetric("")
 		return
 	case err != nil:
 		p.log.Error(err, "unable to read the controller configuration, keeping the previous one", "path", p.path)
@@ -163,6 +186,7 @@ func (p *FileProvider) load(startup bool) {
 		return
 	}
 	configValid.Set(1)
+	setConvergeDefaultMetric(cfg.Defaults.ConvergeTowardsWatermark)
 
 	changed := !reflect.DeepEqual(cfg, p.current.Load())
 	if changed {

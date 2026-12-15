@@ -83,6 +83,27 @@ wpa_controller_conditions{condition="converge_to_low_watermark", wpa_name="...",
 For instance, `sum by (condition) (wpa_controller_conditions{condition=~"converge_to_.*"})` counts the WPAs
 converging in each direction.
 
+### Configured value metrics
+
+The condition above reflects the convergence *behaviour*. The *configured* `convergeTowardsWatermark` value is
+exposed separately, so a rollout of the controller default can be tracked:
+
+```
+# the controller default from the configuration file (one series per value, not_set when none)
+wpa_controller_converge_towards_watermark_default{value="highwatermark"} 1
+
+# the effective value of a WPA (its spec value, else the controller default)
+wpa_controller_converge_towards_watermark{value="highwatermark", wpa_name="...", ...} 1
+
+# the value set in the WPA spec (not_set when unset)
+wpa_controller_converge_towards_watermark_spec{value="not_set", wpa_name="...", ...} 1
+```
+
+Each metric sets exactly one series to 1 (the current value) and the others to 0, so a value change never leaves a
+stale series. For instance, `sum by (value) (wpa_controller_converge_towards_watermark)` breaks down the WPAs by
+their effective value, and the `_spec` metric tells apart the WPAs that pin the value themselves from those that
+inherit the controller default.
+
 ## Reloading
 
 The file is reloaded without restarting the controller. Each WPA picks up the change at its next periodic

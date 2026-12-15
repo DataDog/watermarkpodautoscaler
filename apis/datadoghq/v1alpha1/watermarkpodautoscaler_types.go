@@ -65,6 +65,26 @@ var (
 	ConvergeDisabled ConvergeTowardsWatermarkType = "disabled"
 )
 
+// ConvergeNotSetMetricValue is the metric "value" label used for an unset convergeTowardsWatermark.
+const ConvergeNotSetMetricValue = "not_set"
+
+// ConvergeTowardsWatermarkValues lists every convergence mode, including the unset mode (""), for exhaustive
+// iteration — e.g. a metric that sets one series per value so a value change never leaves a stale series.
+var ConvergeTowardsWatermarkValues = []ConvergeTowardsWatermarkType{
+	"",
+	ConvergeUpwards,
+	ConvergeDownwards,
+	ConvergeDisabled,
+}
+
+// MetricValue returns the label value used to expose the mode as a metric: the mode itself, or "not_set" when unset.
+func (t ConvergeTowardsWatermarkType) MetricValue() string {
+	if t == "" {
+		return ConvergeNotSetMetricValue
+	}
+	return string(t)
+}
+
 // WatermarkPodAutoscalerSpec defines the desired state of WatermarkPodAutoscaler
 // +k8s:openapi-gen=true
 type WatermarkPodAutoscalerSpec struct {
