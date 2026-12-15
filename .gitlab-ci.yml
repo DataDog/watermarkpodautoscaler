@@ -72,10 +72,36 @@ build_image:
     RELEASE_IMAGE: $BUILD_DOCKER_REGISTRY/$PROJECTNAME:$CI_COMMIT_TAG
   script:
     - IMG=$TARGET_IMAGE FIPS_ENABLED=$FIPS_ENABLED make docker-buildx-ci
-    # Sign the multi-arch index. The release tag points to the same digest.
-    # The digest lookup is its own command, so its failure fails the job.
-    - DIGEST=$(crane digest ${TARGET_IMAGE})
-    - ddsign sign ${TARGET_IMAGE}@${DIGEST}
+    # Sign both the OCI image index root and every per-arch child platform
+    # manifest; artifact-gateway verifies ddsign provenance on each child.
+    # The release tag points to the same index digest.
+    - |
+      set -euo pipefail
+      TARGET_REPO="${TARGET_IMAGE%:*}"
+      INDEX_DIGEST="$(crane digest "${TARGET_IMAGE}")"
+      if [[ "${INDEX_DIGEST}" != sha256:* ]]; then
+        echo "Invalid index manifest digest for ${TARGET_IMAGE}: ${INDEX_DIGEST}" >&2
+        exit 1
+      fi
+      INDEX_MANIFEST="$(crane manifest "${TARGET_REPO}@${INDEX_DIGEST}")"
+      RAW_CHILD_DIGESTS="$(jq -r '.manifests // empty | map(select(((.platform // {}).os // "") != "unknown" and ((.platform // {}).architecture // "") != "unknown" and ((.annotations // {})["vnd.docker.reference.type"] // "") != "attestation-manifest") | .digest) | .[]' <<<"${INDEX_MANIFEST}")"
+      CHILD_DIGESTS=()
+      while IFS= read -r digest; do
+        [[ -n "${digest}" ]] || continue
+        if [[ "${digest}" != sha256:* ]]; then
+          echo "Invalid child manifest digest in ${TARGET_IMAGE}@${INDEX_DIGEST}: ${digest}" >&2
+          exit 1
+        fi
+        CHILD_DIGESTS+=("${digest}")
+      done <<<"${RAW_CHILD_DIGESTS}"
+      if [[ ${#CHILD_DIGESTS[@]} -eq 0 ]]; then
+        echo "No child platform manifests found in ${TARGET_IMAGE}@${INDEX_DIGEST}" >&2
+        exit 1
+      fi
+      ddsign sign "${TARGET_IMAGE}@${INDEX_DIGEST}"
+      for digest in "${CHILD_DIGESTS[@]}"; do
+        ddsign sign "${TARGET_REPO}@${digest}"
+      done
 
 build_image_fips:
   extends: build_image
