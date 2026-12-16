@@ -71,15 +71,23 @@ build_image:
     TARGET_IMAGE: $BUILD_DOCKER_REGISTRY/$PROJECTNAME:v${CI_PIPELINE_ID}-${CI_COMMIT_SHORT_SHA}
     RELEASE_IMAGE: $BUILD_DOCKER_REGISTRY/$PROJECTNAME:$CI_COMMIT_TAG
   script:
-    - IMG=$TARGET_IMAGE FIPS_ENABLED=$FIPS_ENABLED make docker-buildx-ci
-    # Sign the multi-arch index and each per-arch child manifest.
+    - IMG=$TARGET_IMAGE FIPS_ENABLED=$FIPS_ENABLED METADATA_FILE=build-metadata.json make docker-buildx-ci
+    # Sign the locally produced immutable index digest and each child platform manifest after
+    # verifying the fetched index bytes match that digest.
     - |
       set -euo pipefail
       REPO="${TARGET_IMAGE%:*}"
-      DIGEST="$(crane digest "${TARGET_IMAGE}")"
-      CHILDREN="$(crane manifest "${REPO}@${DIGEST}" | jq -er '[.manifests[] | select(.platform.architecture != "unknown") | .digest] | if length == 0 then error("no child manifests") else .[] end')"
+      DIGEST="$(jq -er '."containerimage.digest"' build-metadata.json)"
+      [[ "${DIGEST}" =~ ^sha256:[0-9a-f]{64}$ ]] || { echo "invalid index digest: ${DIGEST}" >&2; exit 1; }
+      MANIFEST_JSON="$(mktemp)"
+      trap 'rm -f "${MANIFEST_JSON}"' EXIT
+      crane manifest "${REPO}@${DIGEST}" > "${MANIFEST_JSON}"
+      ACTUAL_DIGEST="sha256:$(sha256sum "${MANIFEST_JSON}" | awk '{print $1}')"
+      [[ "${ACTUAL_DIGEST}" == "${DIGEST}" ]] || { echo "manifest digest mismatch: expected ${DIGEST}, got ${ACTUAL_DIGEST}" >&2; exit 1; }
+      CHILDREN="$(jq -er '[.manifests[] | select((.platform.architecture // "") != "unknown") | .digest] | if length == 0 then error("no child manifests") else .[] end' "${MANIFEST_JSON}")"
       ddsign sign "${TARGET_IMAGE}@${DIGEST}"
       while IFS= read -r child; do
+        [[ "${child}" =~ ^sha256:[0-9a-f]{64}$ ]] || { echo "invalid child digest: ${child}" >&2; exit 1; }
         ddsign sign "${REPO}@${child}"
       done <<< "${CHILDREN}"
 
