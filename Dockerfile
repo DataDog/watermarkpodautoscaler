@@ -2,7 +2,7 @@
 ARG FIPS_ENABLED=false
 
 # Build the manager binary
-FROM golang:1.26 as builder
+FROM registry.ddbuild.io/images/mirror/library/golang:1.26 as builder
 
 WORKDIR /workspace
 # Copy the Go Modules manifests
