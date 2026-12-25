@@ -161,7 +161,7 @@ func buildTLSConfig(config *v1alpha1.TLSConfig) (*tls.Config, error) {
 	if config.MaxVersion != "" {
 		maxVersion, err = toTLSVersion(config.MaxVersion)
 		if err != nil {
-			return nil, fmt.Errorf("invalid maximum TLS version %q: %w", config.MinVersion, err)
+			return nil, fmt.Errorf("invalid maximum TLS version %q: %w", config.MaxVersion, err)
 		}
 	}
 
