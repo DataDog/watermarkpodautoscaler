@@ -36,7 +36,7 @@ func NewClient(clientConfig clientcmd.ClientConfig) (client.Client, error) {
 	}
 
 	if err = v1alpha1.AddToScheme(scheme.Scheme); err != nil {
-		return nil, fmt.Errorf("unable register WatermarkPodAutoscaler apis, err: %w", err)
+		return nil, fmt.Errorf("unable to register WatermarkPodAutoscaler apis, err: %w", err)
 	}
 	// Create the Client for Read/Write operations.
 	var newClient client.Client
