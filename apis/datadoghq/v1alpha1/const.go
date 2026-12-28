@@ -8,7 +8,7 @@ package v1alpha1
 const (
 	// ConditionReasonSuccessfulGetScale Condition when the target's scale can be retrieved
 	ConditionReasonSuccessfulGetScale = "SucceededGetScale"
-	// ConditionReasonScalingDisabled Condition when scaling is disable for the target
+	// ConditionReasonScalingDisabled Condition when scaling is disabled for the target
 	ConditionReasonScalingDisabled = "ScalingDisabled"
 	// ConditionReasonSuccessfulScale Condition reason for Succeeded Rescale
 	ConditionReasonSuccessfulScale = "SuccessfulScale"
@@ -30,7 +30,7 @@ const (
 	ConditionReasonFailedGetResourceMetric = "FailedGetResourceMetric"
 	// ConditionValidMetricFound Condition when a valid metric is retrieved
 	ConditionValidMetricFound = "ValidMetricFound"
-	// CondistionReasonNotScaling Condition reason when not scaling
+	// ConditionReasonNotScaling Condition reason when not scaling
 	ConditionReasonNotScaling = "NotScaling"
 	// ReasonFailedSpecCheck Reason when the spec of the WPA is incorrect
 	ReasonFailedSpecCheck = "FailedSpecCheck"

@@ -25,7 +25,7 @@ var (
 	Tag = ""
 )
 
-// PrintVersionWriter print versions information in to writer interface
+// PrintVersionWriter prints version information to the writer interface
 func PrintVersionWriter(writer io.Writer) {
 	fmt.Fprintf(writer, "Version:\n")
 	for _, val := range printVersionSlice() {
@@ -33,7 +33,7 @@ func PrintVersionWriter(writer io.Writer) {
 	}
 }
 
-// PrintVersionLogs print versions information in logs
+// PrintVersionLogs prints version information in logs
 func PrintVersionLogs(logger logr.Logger) {
 	for _, val := range printVersionSlice() {
 		logger.Info(val)

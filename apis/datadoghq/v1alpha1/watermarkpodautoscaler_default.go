@@ -83,7 +83,7 @@ func IsDefaultWatermarkPodAutoscaler(wpa *WatermarkPodAutoscaler) bool {
 	return true
 }
 
-// CheckWPAValidity use to check the validty of a WatermarkPodAutoscaler
+// CheckWPAValidity is used to check the validity of a WatermarkPodAutoscaler
 // return nil if valid, else an error
 func CheckWPAValidity(wpa *WatermarkPodAutoscaler) error {
 	if wpa.Spec.ScaleTargetRef.Kind == "" || wpa.Spec.ScaleTargetRef.Name == "" {
