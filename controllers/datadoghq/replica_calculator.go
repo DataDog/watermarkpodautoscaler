@@ -205,6 +205,10 @@ func (c *ReplicaCalculator) GetResourceReplicas(ctx context.Context, logger logr
 	readyPods, ignoredPods := groupPods(logger, podList, target.Name, metrics, resourceName, readiness, shouldSkipOwnerCheck(wpa))
 	readyPodCount := len(readyPods)
 
+	if len(ignoredPods) == len(podList) {
+		return EmptyReplicaCalculation(), fmt.Errorf("all %d pods are ignored while calculating replica count", len(podList))
+	}
+
 	ratioReadyPods := int32(100 * readyPodCount / (len(podList) - len(ignoredPods)))
 
 	if ratioReadyPods < wpa.Spec.MinAvailableReplicaPercentage {
