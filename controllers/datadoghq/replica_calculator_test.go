@@ -1097,6 +1097,47 @@ func TestReplicaCalcAbsoluteScaleUpUnreadyLessScale(t *testing.T) {
 	tc.runTest(t)
 }
 
+func TestReplicaCalcAllPodsIgnored(t *testing.T) {
+	logf.SetLogger(zap.New())
+	metric1 := v1alpha1.MetricSpec{
+		Type: v1alpha1.ResourceMetricSourceType,
+		Resource: &v1alpha1.ResourceMetricSource{
+			Name:           corev1.ResourceCPU,
+			MetricSelector: &metav1.LabelSelector{MatchLabels: map[string]string{"name": "test-pod"}},
+			HighWatermark:  resource.NewMilliQuantity(40000, resource.DecimalSI),
+			LowWatermark:   resource.NewMilliQuantity(20000, resource.DecimalSI),
+		},
+	}
+
+	tc := replicaCalcTestCase{
+		expectedError: fmt.Errorf("all 2 pods are ignored while calculating replica count"),
+		scale:         makeScale(testDeploymentName, 2, map[string]string{"name": "test-pod"}),
+		wpa: &v1alpha1.WatermarkPodAutoscaler{
+			Spec: v1alpha1.WatermarkPodAutoscalerSpec{
+				Algorithm:                    "absolute",
+				Tolerance:                    *resource.NewMilliQuantity(20, resource.DecimalSI),
+				Metrics:                      []v1alpha1.MetricSpec{metric1},
+				ReplicaScalingAbsoluteModulo: v1alpha1.NewInt32(1),
+			},
+		},
+		podCondition: []corev1.PodCondition{
+			{
+				Status:             corev1.ConditionFalse,
+				LastTransitionTime: metav1.Now(),
+			},
+			{
+				Status:             corev1.ConditionFalse,
+				LastTransitionTime: metav1.Now(),
+			},
+		},
+		metric: &metricInfo{
+			spec:   metric1,
+			levels: []int64{50000, 60000},
+		},
+	}
+	tc.runTest(t)
+}
+
 func TestReplicaCalcAverageScaleUp(t *testing.T) {
 	logf.SetLogger(zap.New())
 	metric1 := v1alpha1.MetricSpec{
